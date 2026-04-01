@@ -58,7 +58,7 @@ pub fn add_payment(app: AppHandle, data: PaymentInput) -> Result<Payment, String
     let payment_id = conn.last_insert_rowid();
 
     conn.execute(
-        "UPDATE persons SET debt = MAX(0, debt - ?1), updated_at = ?2 WHERE id = ?3",
+        "UPDATE persons SET debt = debt - ?1, updated_at = ?2 WHERE id = ?3",
         params![data.amount, ts, data.person_id],
     )
     .map_err(|e| { let _ = conn.execute_batch("ROLLBACK;"); e.to_string() })?;

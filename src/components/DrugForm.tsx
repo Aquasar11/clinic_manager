@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import type { Brand, DrugInput, PersonDrug } from "@/types";
 import { DRUG_TYPES, DRUG_FORMS } from "@/types";
-import { addRealDrug, getStock } from "@/lib/api";
+import { addRealDrug, addPayment, getStock } from "@/lib/api";
 import { todayShamsi, isValidShamsi } from "@/lib/dates";
 import BrandSelect from "./BrandSelect";
 
@@ -19,6 +19,7 @@ export default function DrugForm({ personId, brands, onSaved, onCancel, onBrandA
     drug_type: "Methadone", brand_id: 0, form: "Syrup",
     dosage: 0, amount: 0, date: todayShamsi(), price: undefined,
   });
+  const [markPaid, setMarkPaid] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -26,26 +27,18 @@ export default function DrugForm({ personId, brands, onSaved, onCancel, onBrandA
 
   const isSyrup = form.form === "Syrup";
 
-  // Reset dosage to 0 when switching to Syrup
   useEffect(() => {
-    if (isSyrup) {
-      setForm((f) => ({ ...f, dosage: 0 }));
-    }
+    if (isSyrup) setForm((f) => ({ ...f, dosage: 0 }));
   }, [isSyrup]);
 
-  // Fetch available stock when relevant fields change
   useEffect(() => {
-    if (!form.brand_id) {
-      setAvailableStock(null);
-      return;
-    }
-    getStock(form.drug_type, form.brand_id, form.form, form.dosage)
+    if (!form.brand_id) { setAvailableStock(null); return; }
+    getStock(form.drug_type as any, form.brand_id, form.form as any, form.dosage)
       .then(setAvailableStock)
       .catch(() => setAvailableStock(null));
   }, [form.drug_type, form.brand_id, form.form, form.dosage]);
 
-  const set = (k: keyof DrugInput, v: unknown) =>
-    setForm((f) => ({ ...f, [k]: v }));
+  const set = (k: keyof DrugInput, v: unknown) => setForm((f) => ({ ...f, [k]: v }));
 
   const validate = () => {
     const e: Record<string, string> = {};
@@ -65,6 +58,9 @@ export default function DrugForm({ personId, brands, onSaved, onCancel, onBrandA
     setServerError("");
     try {
       const saved = await addRealDrug(form);
+      if (markPaid && form.price) {
+        await addPayment({ person_id: personId, amount: form.price, date: form.date });
+      }
       onSaved(saved);
     } catch (err: unknown) {
       setServerError(String(err));
@@ -78,7 +74,7 @@ export default function DrugForm({ personId, brands, onSaved, onCancel, onBrandA
       {availableStock !== null && (
         <div className={`rounded-md px-3 py-2 text-sm ${availableStock <= 0 ? "bg-amber-50 text-amber-700 border border-amber-200" : "bg-blue-50 text-blue-700 border border-blue-200"}`}>
           Available stock: <strong>{availableStock.toLocaleString()}</strong> {isSyrup ? "cc" : "units"}
-          {availableStock <= 0 && " (dispensing will create negative stock)"}
+          {availableStock <= 0 && " — dispensing will create negative stock"}
         </div>
       )}
 
@@ -111,6 +107,20 @@ export default function DrugForm({ personId, brands, onSaved, onCancel, onBrandA
           <input type="number" className={inp(!!errors.price)} value={form.price ?? ""} onChange={(e) => set("price", e.target.value ? Number(e.target.value) : undefined)} placeholder="Will be added to debt" min={1} max={10000000000} />
         </Field>
       </div>
+
+      {/* Mark as paid */}
+      <label className="flex items-center gap-3 cursor-pointer select-none rounded-lg border border-slate-200 px-4 py-3 hover:bg-slate-50 transition-colors">
+        <input
+          type="checkbox"
+          className="w-4 h-4 rounded accent-emerald-600"
+          checked={markPaid}
+          onChange={(e) => setMarkPaid(e.target.checked)}
+        />
+        <div>
+          <span className="text-sm font-medium text-slate-700">Mark as paid</span>
+          <span className="text-xs text-slate-400 ml-2">Automatically records a payment for the same amount and date</span>
+        </div>
+      </label>
 
       {serverError && (
         <p className="text-red-600 text-sm bg-red-50 rounded-md p-2 border border-red-200">{serverError}</p>

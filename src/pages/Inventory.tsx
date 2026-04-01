@@ -21,7 +21,6 @@ export default function Inventory() {
   const [formFilter, setFormFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
-  const [expanded, setExpanded] = useState<Set<string>>(new Set(DRUG_TYPES));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -39,15 +38,6 @@ export default function Inventory() {
 
   useEffect(() => { load(); }, [load]);
 
-  const toggleExpand = (type: string) => {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(type)) next.delete(type);
-      else next.add(type);
-      return next;
-    });
-  };
-
   // Group rows by drug_type
   const grouped = DRUG_TYPES.reduce<Record<string, InventoryGroupRow[]>>((acc, t) => {
     acc[t] = rows.filter((r) => r.drug_type === t);
@@ -56,6 +46,21 @@ export default function Inventory() {
 
   // Apply type filter to visible groups
   const visibleTypes = typeFilter ? [typeFilter] : DRUG_TYPES;
+
+  // Compute per-type totals for summary cards
+  const typeSummary = DRUG_TYPES.map((t) => {
+    const typeRows = grouped[t] ?? [];
+    return {
+      type: t,
+      totalRemaining: typeRows.reduce((s, r) => s + r.total_remaining, 0),
+      totalDispensed: typeRows.reduce((s, r) => s + r.monthly_dispensed, 0),
+      hasNegative: typeRows.some((r) => r.total_remaining < 0),
+      hasStock: typeRows.length > 0,
+    };
+  });
+
+  // Determine detail rows to show: all rows matching filters (sorted by type)
+  const detailRows = rows.filter((r) => !typeFilter || r.drug_type === typeFilter);
 
   return (
     <div className="p-6">
@@ -69,106 +74,118 @@ export default function Inventory() {
         </button>
       </div>
 
-      <div className="flex gap-3 mb-4">
-        <select
-          className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500"
-          value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value)}
-        >
-          <option value="">All Types</option>
-          {DRUG_TYPES.map((t) => <option key={t}>{t}</option>)}
-        </select>
-        <select
-          className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500"
-          value={formFilter}
-          onChange={(e) => setFormFilter(e.target.value)}
-        >
-          <option value="">All Forms</option>
-          <option>Syrup</option>
-          <option>Tablet</option>
-        </select>
-      </div>
-
+      {/* Drug type summary cards — horizontal row */}
       {loading ? (
         <div className="p-8 text-center text-slate-400">Loading...</div>
       ) : (
-        <div className="space-y-3">
-          {visibleTypes.map((drugType) => {
-            const typeRows = grouped[drugType] ?? [];
-            const isOpen = expanded.has(drugType);
-            const totalRemaining = typeRows.reduce((s, r) => s + r.total_remaining, 0);
-            const totalDispensed = typeRows.reduce((s, r) => s + r.monthly_dispensed, 0);
-            const hasNegative = typeRows.some((r) => r.total_remaining < 0);
-
-            return (
-              <div key={drugType} className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-                {/* Group header — always shown */}
+        <>
+          <div className="grid grid-cols-3 gap-4 mb-6">
+            {typeSummary.map(({ type, totalRemaining, totalDispensed, hasNegative, hasStock }) => {
+              const isActive = typeFilter === type;
+              return (
                 <button
-                  onClick={() => toggleExpand(drugType)}
-                  className="w-full flex items-center justify-between px-5 py-4 hover:bg-slate-50 transition-colors"
+                  key={type}
+                  onClick={() => setTypeFilter(isActive ? "" : type)}
+                  className={`rounded-xl border p-4 text-left transition-all hover:shadow-md ${
+                    isActive
+                      ? "border-blue-400 bg-blue-50 shadow-sm"
+                      : "border-slate-200 bg-white hover:border-slate-300"
+                  }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="text-sm font-semibold text-slate-800">{isOpen ? "▼" : "▶"}</span>
-                    <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-700">{drugType}</span>
-                    {typeRows.length === 0 && (
+                  <div className="flex items-center justify-between mb-3">
+                    <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${
+                      isActive ? "bg-blue-200 text-blue-800" : "bg-blue-100 text-blue-700"
+                    }`}>{type}</span>
+                    {!hasStock && (
                       <span className="text-xs text-slate-400">No stock</span>
                     )}
                   </div>
-                  {typeRows.length > 0 && (
-                    <div className="flex items-center gap-6 text-sm">
-                      <div className="text-right">
-                        <div className="text-xs text-slate-500 uppercase tracking-wide font-semibold">Remaining</div>
-                        <div className={`font-bold ${hasNegative ? "text-red-600" : totalRemaining === 0 ? "text-amber-600" : "text-emerald-600"}`}>
+                  {hasStock ? (
+                    <div className="flex justify-between gap-4">
+                      <div>
+                        <div className="text-xs text-slate-500 uppercase tracking-wide font-semibold mb-0.5">Remaining</div>
+                        <div className={`text-lg font-bold ${
+                          hasNegative ? "text-red-600" : totalRemaining === 0 ? "text-amber-600" : "text-emerald-600"
+                        }`}>
                           {totalRemaining.toLocaleString()}
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="text-xs text-slate-500 uppercase tracking-wide font-semibold">Dispensed This Month</div>
-                        <div className="font-semibold text-slate-700">{totalDispensed.toLocaleString()}</div>
+                        <div className="text-xs text-slate-500 uppercase tracking-wide font-semibold mb-0.5">This Month</div>
+                        <div className="text-lg font-bold text-slate-700">{totalDispensed.toLocaleString()}</div>
                       </div>
                     </div>
+                  ) : (
+                    <div className="text-sm text-slate-400 mt-1">No inventory entries</div>
                   )}
                 </button>
+              );
+            })}
+          </div>
 
-                {/* Expanded detail rows */}
-                {isOpen && typeRows.length > 0 && (
-                  <div className="border-t border-slate-100">
-                    <table className="w-full">
-                      <thead>
-                        <tr className="bg-slate-50 border-b border-slate-100">
-                          <Th>Brand</Th>
-                          <Th>Form</Th>
-                          <Th>Dosage</Th>
-                          <Th>Remaining</Th>
-                          <Th>Dispensed This Month</Th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {typeRows.map((r, i) => {
-                          const isNeg = r.total_remaining < 0;
-                          const isLow = !isNeg && r.total_remaining === 0;
-                          return (
-                            <tr key={i} className="border-b border-slate-50 hover:bg-slate-50">
-                              <td className="px-4 py-2.5 text-sm font-medium">{r.brand_name}</td>
-                              <td className="px-4 py-2.5 text-sm text-slate-600">{r.form}</td>
-                              <td className="px-4 py-2.5 text-sm text-slate-600">{dosageLabel(r.form, r.dosage)}</td>
-                              <td className="px-4 py-2.5">
-                                <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${isNeg ? "bg-red-100 text-red-700" : isLow ? "bg-amber-100 text-amber-700" : "bg-green-100 text-green-700"}`}>
-                                  {isNeg && "⚠ "}{amountLabel(r.form, r.total_remaining)}
-                                </span>
-                              </td>
-                              <td className="px-4 py-2.5 text-sm text-slate-600">{amountLabel(r.form, r.monthly_dispensed)}</td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+          {/* Form filter */}
+          <div className="flex items-center gap-3 mb-4">
+            {typeFilter && (
+              <span className="text-sm text-slate-500">
+                Showing: <strong>{typeFilter}</strong>
+                <button onClick={() => setTypeFilter("")} className="ml-2 text-blue-600 hover:underline text-xs">clear</button>
+              </span>
+            )}
+            <select
+              className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500 ml-auto"
+              value={formFilter}
+              onChange={(e) => setFormFilter(e.target.value)}
+            >
+              <option value="">All Forms</option>
+              <option>Syrup</option>
+              <option>Tablet</option>
+            </select>
+          </div>
+
+          {/* Detail table */}
+          {detailRows.length === 0 ? (
+            <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-slate-400">
+              No inventory entries{typeFilter ? ` for ${typeFilter}` : ""}{formFilter ? ` (${formFilter})` : ""}
+            </div>
+          ) : (
+            <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+              <table className="w-full">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200">
+                    <Th>Type</Th>
+                    <Th>Brand</Th>
+                    <Th>Form</Th>
+                    <Th>Dosage</Th>
+                    <Th>Remaining</Th>
+                    <Th>Dispensed This Month</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detailRows.map((r, i) => {
+                    const isNeg = r.total_remaining < 0;
+                    const isLow = !isNeg && r.total_remaining === 0;
+                    return (
+                      <tr key={i} className="border-b border-slate-50 hover:bg-slate-50">
+                        <td className="px-4 py-2.5">
+                          <span className="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700">{r.drug_type}</span>
+                        </td>
+                        <td className="px-4 py-2.5 text-sm font-medium">{r.brand_name}</td>
+                        <td className="px-4 py-2.5 text-sm text-slate-600">{r.form}</td>
+                        <td className="px-4 py-2.5 text-sm text-slate-600">{dosageLabel(r.form, r.dosage)}</td>
+                        <td className="px-4 py-2.5">
+                          <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${isNeg ? "bg-red-100 text-red-700" : isLow ? "bg-amber-100 text-amber-700" : "bg-green-100 text-green-700"}`}>
+                            {isNeg && "⚠ "}{amountLabel(r.form, r.total_remaining)}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5 text-sm text-slate-600">{amountLabel(r.form, r.monthly_dispensed)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
 
       {showAdd && (

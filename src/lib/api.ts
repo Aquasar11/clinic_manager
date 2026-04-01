@@ -5,9 +5,12 @@ import type {
   DashboardStats, DrugType, DrugForm,
 } from "@/types";
 
+// Tauri 2: #[tauri::command] renames function parameters to camelCase.
+// Struct fields passed inside a "data" object keep their original snake_case names.
+
 // --- Persons ---
-export const getPersons = (search: string, gender_filter?: string) =>
-  invoke<Person[]>("get_persons", { search, gender_filter: gender_filter ?? null });
+export const getPersons = (search: string, genderFilter?: string) =>
+  invoke<Person[]>("get_persons", { search, genderFilter: genderFilter ?? null });
 
 export const getPerson = (id: number) =>
   invoke<Person>("get_person", { id });
@@ -26,59 +29,59 @@ export const addBrand = (name: string) => invoke<Brand>("add_brand", { name });
 export const deleteBrand = (id: number) => invoke<void>("delete_brand", { id });
 
 // --- Inventory ---
-export const getInventory = (type_filter?: string, form_filter?: string) =>
+export const getInventory = (typeFilter?: string, formFilter?: string) =>
   invoke<InventoryRow[]>("get_inventory", {
-    type_filter: type_filter || null,
-    form_filter: form_filter || null,
+    typeFilter: typeFilter || null,
+    formFilter: formFilter || null,
   });
 
 export const getInventoryGrouped = (
-  type_filter: string | undefined,
-  form_filter: string | undefined,
-  month_prefix: string,
+  typeFilter: string | undefined,
+  formFilter: string | undefined,
+  monthPrefix: string,
 ) =>
   invoke<InventoryGroupRow[]>("get_inventory_grouped", {
-    type_filter: type_filter || null,
-    form_filter: form_filter || null,
-    month_prefix,
+    typeFilter: typeFilter || null,
+    formFilter: formFilter || null,
+    monthPrefix,
   });
 
 export const addInventory = (data: InventoryInput) =>
   invoke<InventoryRow>("add_inventory", { data });
 
-export const getStock = (drug_type: DrugType, brand_id: number, form: DrugForm, dosage: number) =>
-  invoke<number>("get_stock", { drug_type, brand_id, form, dosage });
+export const getStock = (drugType: DrugType, brandId: number, form: DrugForm, dosage: number) =>
+  invoke<number>("get_stock", { drugType, brandId, form, dosage });
 
 // --- Drugs ---
 export const addRealDrug = (data: DrugInput) =>
   invoke<PersonDrug>("add_real_drug", { data });
 
-export const getPersonDrugs = (person_id: number, record_type?: string) =>
+export const getPersonDrugs = (personId: number, recordType?: string) =>
   invoke<PersonDrug[]>("get_person_drugs", {
-    person_id,
-    record_type: record_type ?? null,
+    personId,
+    recordType: recordType ?? null,
   });
 
 // --- Payments ---
 export const addPayment = (data: PaymentInput) =>
   invoke<Payment>("add_payment", { data });
 
-export const getLedger = (person_id: number) =>
-  invoke<LedgerEntry[]>("get_ledger", { person_id });
+export const getLedger = (personId: number) =>
+  invoke<LedgerEntry[]>("get_ledger", { personId });
 
 // --- Dashboard ---
-export const getDashboardStats = (month_prefix: string) =>
-  invoke<DashboardStats>("get_dashboard_stats", { month_prefix });
+export const getDashboardStats = (monthPrefix: string) =>
+  invoke<DashboardStats>("get_dashboard_stats", { monthPrefix });
 
 // --- Data ---
-export const exportDb = (dest_path: string) =>
-  invoke<void>("export_db", { dest_path });
+export const exportDb = (destPath: string) =>
+  invoke<void>("export_db", { destPath });
 
-export const importDb = (src_path: string) =>
-  invoke<void>("import_db", { src_path });
+export const importDb = (srcPath: string) =>
+  invoke<void>("import_db", { srcPath });
 
-export const exportJson = (dest_path: string) =>
-  invoke<void>("export_json", { dest_path });
+export const exportJson = (destPath: string) =>
+  invoke<void>("export_json", { destPath });
 
-export const importJson = (src_path: string) =>
-  invoke<void>("import_json", { src_path });
+export const importJson = (srcPath: string) =>
+  invoke<void>("import_json", { srcPath });
