@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Mockup 6 — Brands & Export/Import</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f1f5f9; padding: 24px; }
+  h1 { font-size: 20px; color: #1e293b; margin-bottom: 6px; }
+  h2 { font-size: 16px; color: #1e293b; margin-bottom: 6px; margin-top: 32px; }
+  .subtitle { font-size: 14px; color: #64748b; margin-bottom: 24px; }
+  .mockup { background: white; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; margin-bottom: 32px; }
+  .mockup-header { background: #e2e8f0; padding: 8px 16px; font-size: 12px; color: #64748b; font-weight: 600; }
+  .mockup-body { padding: 24px; }
+  input { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; font-size: 14px; color: #1e293b; outline: none; background: white; }
+  input:focus { border-color: #3b82f6; }
+  button { cursor: pointer; border: none; border-radius: 6px; font-size: 14px; padding: 8px 16px; }
+  .btn-primary { background: #3b82f6; color: white; }
+  .btn-outline { background: white; border: 1px solid #cbd5e1; color: #374151; }
+  .btn-danger { background: white; border: 1px solid #fca5a5; color: #b91c1c; }
+  .btn-sm { font-size: 12px; padding: 5px 10px; }
+  .section-title { font-size: 15px; font-weight: 700; color: #1e293b; margin-bottom: 4px; }
+  .section-sub { font-size: 13px; color: #64748b; margin-bottom: 16px; }
+  .brand-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .brand-tag { display: inline-flex; align-items: center; gap: 6px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 12px; font-size: 13px; color: #374151; }
+  .brand-tag.built-in { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+  .brand-tag .remove { color: #94a3b8; cursor: pointer; font-size: 16px; line-height: 1; margin-left: 2px; }
+  .brand-tag .remove:hover { color: #ef4444; }
+  .add-brand-row { display: flex; gap: 8px; align-items: center; }
+  .divider { border: none; border-top: 1px solid #e2e8f0; margin: 24px 0; }
+  .export-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .export-card-info h3 { font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 3px; }
+  .export-card-info p { font-size: 13px; color: #64748b; }
+  .info-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 10px 14px; font-size: 13px; color: #1d4ed8; margin-bottom: 16px; }
+  .warn-box { background: #fef3c7; border: 1px solid #fde68a; border-radius: 6px; padding: 10px 14px; font-size: 13px; color: #92400e; margin-bottom: 16px; }
+</style>
+</head>
+<body>
+
+<h1>Mockup 6 — Brands Management & Export / Import</h1>
+<p class="subtitle">Settings section: manage drug brands and move data between devices.</p>
+
+<!-- Brands Page -->
+<div class="mockup">
+  <div class="mockup-header">Settings → Brands</div>
+  <div class="mockup-body">
+    <div class="section-title">Drug Brands</div>
+    <div class="section-sub">Built-in brands (blue) cannot be deleted. Custom brands can be removed if not in use.</div>
+
+    <div class="brand-list">
+      <div class="brand-tag built-in">Zagros</div>
+      <div class="brand-tag built-in">Faran</div>
+      <div class="brand-tag built-in">Soha</div>
+      <div class="brand-tag built-in">Tamad</div>
+      <div class="brand-tag built-in">Daru Pakhsh</div>
+      <div class="brand-tag">Parsian <span class="remove">×</span></div>
+      <div class="brand-tag">Kowsar <span class="remove">×</span></div>
+    </div>
+
+    <div class="add-brand-row">
+      <input placeholder="New brand name..." style="width:220px;" />
+      <button class="btn-primary">+ Add Brand</button>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="section-title" style="margin-bottom:4px;">Inline Brand Add (from drug forms)</div>
+    <div class="section-sub">When a user selects "+ Add new brand..." in any drug dropdown, this dialog appears inline:</div>
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:16px;max-width:380px;">
+      <div style="font-size:14px;font-weight:600;color:#1e293b;margin-bottom:10px;">Add New Brand</div>
+      <div style="display:flex;gap:8px;">
+        <input placeholder="Brand name..." style="flex:1;" />
+        <button class="btn-primary btn-sm">Add</button>
+        <button class="btn-outline btn-sm">Cancel</button>
+      </div>
+      <div style="font-size:12px;color:#64748b;margin-top:8px;">The new brand is saved and immediately selected in the dropdown.</div>
+    </div>
+  </div>
+</div>
+
+<!-- Export / Import Page -->
+<div class="mockup">
+  <div class="mockup-header">Settings → Export / Import</div>
+  <div class="mockup-body">
+    <div class="section-title">Export Data</div>
+    <div class="section-sub">Save a copy of all your data to move to another device or keep as backup.</div>
+
+    <div class="export-card">
+      <div class="export-card-info">
+        <h3>Export as JSON</h3>
+        <p>Human-readable format. Good for backups and inspection.</p>
+      </div>
+      <button class="btn-primary">Export JSON</button>
+    </div>
+
+    <div class="export-card">
+      <div class="export-card-info">
+        <h3>Export as SQLite Database</h3>
+        <p>Direct copy of the database file. Fastest way to migrate to another device.</p>
+      </div>
+      <button class="btn-primary">Export DB</button>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="section-title">Import Data</div>
+    <div class="section-sub">Load data from a previously exported file.</div>
+
+    <div class="warn-box">⚠️ Importing will <strong>replace all current data</strong>. Make sure to export a backup first.</div>
+
+    <div class="export-card">
+      <div class="export-card-info">
+        <h3>Import from JSON</h3>
+        <p>Restore from a JSON export file.</p>
+      </div>
+      <button class="btn-outline">Choose JSON File...</button>
+    </div>
+
+    <div class="export-card">
+      <div class="export-card-info">
+        <h3>Import from SQLite Database</h3>
+        <p>Restore from a .db file exported from this app.</p>
+      </div>
+      <button class="btn-outline">Choose DB File...</button>
+    </div>
+
+    <div class="info-box" style="margin-top:8px;">After importing, the app will restart to load the new data.</div>
+  </div>
+</div>
+
+<p style="font-size:13px;color:#64748b;margin-top:8px;">All mockups complete. Ready to write the design doc and implementation plan.</p>
+</body>
+</html>

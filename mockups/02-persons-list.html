@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Mockup 2 — Persons List & Add Form</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f1f5f9; padding: 24px; }
+  h1 { font-size: 20px; color: #1e293b; margin-bottom: 6px; }
+  .subtitle { font-size: 14px; color: #64748b; margin-bottom: 24px; }
+  .mockup { background: white; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; margin-bottom: 32px; }
+  .mockup-header { background: #e2e8f0; padding: 8px 16px; font-size: 12px; color: #64748b; font-weight: 600; }
+  .mockup-body { padding: 20px; }
+  input, select { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; font-size: 14px; color: #1e293b; outline: none; background: white; }
+  input:focus, select:focus { border-color: #3b82f6; }
+  button { cursor: pointer; border: none; border-radius: 6px; font-size: 14px; padding: 8px 16px; }
+  .btn-primary { background: #3b82f6; color: white; }
+  .btn-outline { background: white; border: 1px solid #cbd5e1; color: #374151; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; padding: 10px 12px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-size: 12px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
+  td { padding: 11px 12px; border-bottom: 1px solid #f1f5f9; color: #1e293b; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f8fafc; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 11px; font-weight: 600; }
+  .badge-red { background: #fee2e2; color: #b91c1c; }
+  .badge-green { background: #dcfce7; color: #15803d; }
+  .badge-gray { background: #f1f5f9; color: #475569; }
+  .link { color: #3b82f6; cursor: pointer; text-decoration: underline; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group label { font-size: 12px; font-weight: 600; color: #374151; text-transform: uppercase; letter-spacing: 0.4px; }
+  .form-group input, .form-group select { width: 100%; }
+  .form-full { grid-column: 1 / -1; }
+  .required { color: #ef4444; }
+  .modal-overlay { background: rgba(0,0,0,0.08); border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin-bottom: 32px; }
+  .modal-title { font-size: 17px; font-weight: 700; color: #1e293b; margin-bottom: 4px; }
+  .modal-sub { font-size: 13px; color: #64748b; margin-bottom: 18px; }
+  textarea { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 12px; font-size: 14px; width: 100%; resize: vertical; font-family: inherit; }
+</style>
+</head>
+<body>
+
+<h1>Mockup 2 — Persons List & Add Person Form</h1>
+<p class="subtitle">Searchable, filterable table. Click "Add Person" to open the form.</p>
+
+<!-- Persons List -->
+<div class="mockup">
+  <div class="mockup-header">Persons Page</div>
+  <div class="mockup-body">
+    <!-- Toolbar -->
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap;">
+      <input placeholder="🔍  Search by name, family name, national number..." style="flex:1;min-width:240px;" />
+      <select style="width:150px;">
+        <option>All Genders</option>
+        <option>Male</option>
+        <option>Female</option>
+      </select>
+      <button class="btn-primary">+ Add Person</button>
+    </div>
+
+    <!-- Table -->
+    <table>
+      <thead>
+        <tr>
+          <th>File #</th>
+          <th>Name</th>
+          <th>National Number</th>
+          <th>Phone</th>
+          <th>Age</th>
+          <th>Gender</th>
+          <th>Debt (T)</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td style="color:#64748b;">1042</td>
+          <td><span class="link">Ali Ahmadi</span></td>
+          <td style="font-family:monospace;">1234567890</td>
+          <td>09121234567</td>
+          <td>34</td>
+          <td><span class="badge badge-gray">M</span></td>
+          <td><span class="badge badge-red">2,500,000</span></td>
+          <td><button class="btn-outline" style="font-size:12px;padding:5px 10px;">Open</button></td>
+        </tr>
+        <tr>
+          <td style="color:#64748b;">1043</td>
+          <td><span class="link">Sara Karimi</span></td>
+          <td style="font-family:monospace;">9876543210</td>
+          <td>09351234567</td>
+          <td>28</td>
+          <td><span class="badge badge-gray">F</span></td>
+          <td><span class="badge badge-green">0</span></td>
+          <td><button class="btn-outline" style="font-size:12px;padding:5px 10px;">Open</button></td>
+        </tr>
+        <tr>
+          <td style="color:#64748b;">1044</td>
+          <td><span class="link">Reza Mohammadi</span></td>
+          <td style="font-family:monospace;">5551237890</td>
+          <td>—</td>
+          <td>45</td>
+          <td><span class="badge badge-gray">M</span></td>
+          <td><span class="badge badge-red">750,000</span></td>
+          <td><button class="btn-outline" style="font-size:12px;padding:5px 10px;">Open</button></td>
+        </tr>
+        <tr>
+          <td style="color:#64748b;">1045</td>
+          <td><span class="link">Maryam Hosseini</span></td>
+          <td style="font-family:monospace;">3219876540</td>
+          <td>09161234567</td>
+          <td>39</td>
+          <td><span class="badge badge-gray">F</span></td>
+          <td><span class="badge badge-red">1,200,000</span></td>
+          <td><button class="btn-outline" style="font-size:12px;padding:5px 10px;">Open</button></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div style="margin-top:12px;font-size:13px;color:#94a3b8;">Showing 4 of 4 persons</div>
+  </div>
+</div>
+
+<!-- Add Person Form -->
+<h2 style="font-size:16px;color:#1e293b;margin-bottom:6px;">Add Person Form</h2>
+<p class="subtitle">Opens as a dialog or dedicated page when clicking "+ Add Person"</p>
+<div class="modal-overlay">
+  <div class="modal-title">Add New Person</div>
+  <div class="modal-sub">Fields marked <span class="required">*</span> are required</div>
+
+  <div class="form-grid">
+    <div class="form-group">
+      <label>Name <span class="required">*</span></label>
+      <input placeholder="First name" />
+    </div>
+    <div class="form-group">
+      <label>Family Name <span class="required">*</span></label>
+      <input placeholder="Last name" />
+    </div>
+    <div class="form-group">
+      <label>National Number <span class="required">*</span></label>
+      <input placeholder="10-digit number" maxlength="10" style="font-family:monospace;" />
+    </div>
+    <div class="form-group">
+      <label>File Number</label>
+      <input placeholder="1–9 digits" type="number" />
+    </div>
+    <div class="form-group">
+      <label>Phone Number</label>
+      <input placeholder="e.g. 09121234567" />
+    </div>
+    <div class="form-group">
+      <label>Father's Name</label>
+      <input placeholder="Father's first name" />
+    </div>
+    <div class="form-group">
+      <label>Age</label>
+      <input type="number" placeholder="Years" min="1" max="120" />
+    </div>
+    <div class="form-group">
+      <label>Gender</label>
+      <select>
+        <option value="">— Select —</option>
+        <option>Male</option>
+        <option>Female</option>
+      </select>
+    </div>
+    <div class="form-group form-full">
+      <label>Notes</label>
+      <textarea rows="3" placeholder="Any additional notes..."></textarea>
+    </div>
+  </div>
+
+  <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+    <button class="btn-outline">Cancel</button>
+    <button class="btn-primary">Save Person</button>
+  </div>
+</div>
+
+<p style="font-size:13px;color:#64748b;">Next mockup: <code>03-drugs.html</code> — inventory management + adding formal/real drugs to a person</p>
+</body>
+</html>

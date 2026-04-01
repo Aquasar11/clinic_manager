@@ -1,0 +1,136 @@
+use rusqlite::params;
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager};
+
+use crate::db;
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct InventoryRow {
+    pub id: i64,
+    pub drug_type: String,
+    pub brand_id: i64,
+    pub brand_name: String,
+    pub form: String,
+    pub dosage: i64,
+    pub amount_added: i64,
+    pub amount_remaining: i64,
+    pub date: String,
+    pub price: Option<i64>,
+    pub created_at: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct InventoryInput {
+    pub drug_type: String,
+    pub brand_id: i64,
+    pub form: String,
+    pub dosage: i64,
+    pub amount: i64,
+    pub date: String,
+    pub price: Option<i64>,
+}
+
+fn db_path(app: &AppHandle) -> std::path::PathBuf {
+    app.path().app_data_dir().expect("no app data dir").join("clinic.db")
+}
+
+fn now_ts() -> String {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs().to_string()
+}
+
+#[tauri::command]
+pub fn get_inventory(
+    app: AppHandle,
+    type_filter: Option<String>,
+    form_filter: Option<String>,
+) -> Result<Vec<InventoryRow>, String> {
+    let conn = db::open(&db_path(&app)).map_err(|e| e.to_string())?;
+
+    let mut stmt = conn
+        .prepare(
+            "SELECT i.id, i.drug_type, i.brand_id, b.name, i.form,
+                    i.dosage, i.amount_added, i.amount_remaining,
+                    i.date, i.price, i.created_at
+             FROM inventory i JOIN drug_brands b ON b.id = i.brand_id
+             WHERE (?1 IS NULL OR i.drug_type = ?1)
+               AND (?2 IS NULL OR i.form = ?2)
+             ORDER BY i.date DESC, i.created_at DESC",
+        )
+        .map_err(|e| e.to_string())?;
+
+    let rows = stmt
+        .query_map(params![type_filter, form_filter], |row| {
+            Ok(InventoryRow {
+                id: row.get(0)?,
+                drug_type: row.get(1)?,
+                brand_id: row.get(2)?,
+                brand_name: row.get(3)?,
+                form: row.get(4)?,
+                dosage: row.get(5)?,
+                amount_added: row.get(6)?,
+                amount_remaining: row.get(7)?,
+                date: row.get(8)?,
+                price: row.get(9)?,
+                created_at: row.get(10)?,
+            })
+        })
+        .map_err(|e| e.to_string())?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(|e| e.to_string())?;
+
+    Ok(rows)
+}
+
+#[tauri::command]
+pub fn add_inventory(app: AppHandle, data: InventoryInput) -> Result<InventoryRow, String> {
+    let conn = db::open(&db_path(&app)).map_err(|e| e.to_string())?;
+    let ts = now_ts();
+
+    conn.execute(
+        "INSERT INTO inventory (drug_type, brand_id, form, dosage, amount_added, amount_remaining, date, price, created_at)
+         VALUES (?1,?2,?3,?4,?5,?5,?6,?7,?8)",
+        params![data.drug_type, data.brand_id, data.form, data.dosage, data.amount, data.date, data.price, ts],
+    )
+    .map_err(|e| e.to_string())?;
+
+    let id = conn.last_insert_rowid();
+    let brand_name: String = conn
+        .query_row("SELECT name FROM drug_brands WHERE id=?1", params![data.brand_id], |r| r.get(0))
+        .map_err(|e| e.to_string())?;
+
+    Ok(InventoryRow {
+        id,
+        drug_type: data.drug_type,
+        brand_id: data.brand_id,
+        brand_name,
+        form: data.form,
+        dosage: data.dosage,
+        amount_added: data.amount,
+        amount_remaining: data.amount,
+        date: data.date,
+        price: data.price,
+        created_at: ts,
+    })
+}
+
+/// Returns total available stock for a given drug combination.
+#[tauri::command]
+pub fn get_stock(
+    app: AppHandle,
+    drug_type: String,
+    brand_id: i64,
+    form: String,
+    dosage: i64,
+) -> Result<i64, String> {
+    let conn = db::open(&db_path(&app)).map_err(|e| e.to_string())?;
+    let total: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(amount_remaining),0) FROM inventory
+             WHERE drug_type=?1 AND brand_id=?2 AND form=?3 AND dosage=?4",
+            params![drug_type, brand_id, form, dosage],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+    Ok(total)
+}
