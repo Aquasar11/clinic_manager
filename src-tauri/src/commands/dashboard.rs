@@ -35,7 +35,6 @@ pub struct DashboardStats {
     pub new_persons: i64,
     pub total_payments: i64,
     pub real_drug_count: i64,
-    pub formal_drug_count: i64,
     pub drug_stats: Vec<DrugStat>,
     pub inventory_summary: Vec<InventorySummary>,
     pub top_debtors: Vec<TopDebtor>,
@@ -51,13 +50,11 @@ pub fn get_dashboard_stats(app: AppHandle, month_prefix: String) -> Result<Dashb
     let conn = db::open(&db_path(&app)).map_err(|e| e.to_string())?;
     let pattern = format!("{}%", month_prefix);
 
-    // New persons: count persons who have at least one drug or payment record this month
+    // Active persons: distinct persons with a real drug record this month
     let new_persons: i64 = conn
         .query_row(
-            "SELECT COUNT(DISTINCT p.id) FROM persons p
-             LEFT JOIN person_drugs pd ON pd.person_id = p.id AND pd.date LIKE ?1
-             LEFT JOIN payments pay ON pay.person_id = p.id AND pay.date LIKE ?1
-             WHERE pd.id IS NOT NULL OR pay.id IS NOT NULL",
+            "SELECT COUNT(DISTINCT person_id) FROM person_drugs
+             WHERE record_type='real' AND date LIKE ?1",
             params![pattern],
             |r| r.get(0),
         )
@@ -72,19 +69,10 @@ pub fn get_dashboard_stats(app: AppHandle, month_prefix: String) -> Result<Dashb
         )
         .unwrap_or(0);
 
-    // Real drug count this month
+    // Real drug dispensing count this month
     let real_drug_count: i64 = conn
         .query_row(
             "SELECT COUNT(*) FROM person_drugs WHERE record_type='real' AND date LIKE ?1",
-            params![pattern],
-            |r| r.get(0),
-        )
-        .unwrap_or(0);
-
-    // Formal drug count this month
-    let formal_drug_count: i64 = conn
-        .query_row(
-            "SELECT COUNT(*) FROM person_drugs WHERE record_type='formal' AND date LIKE ?1",
             params![pattern],
             |r| r.get(0),
         )
@@ -164,7 +152,6 @@ pub fn get_dashboard_stats(app: AppHandle, month_prefix: String) -> Result<Dashb
         new_persons,
         total_payments,
         real_drug_count,
-        formal_drug_count,
         drug_stats,
         inventory_summary,
         top_debtors,

@@ -4,18 +4,25 @@ import type { DashboardStats } from "@/types";
 import { getDashboardStats } from "@/lib/api";
 import { lastNMonths, shamsiMonthName, formatToman, currentMonthPrefix } from "@/lib/dates";
 
+function drugAmountLabel(form: string, amount: number): string {
+  return form === "Syrup" ? `${amount.toLocaleString()} cc` : `${amount.toLocaleString()} units`;
+}
+
 export default function Dashboard() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [month, setMonth] = useState(currentMonthPrefix());
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const navigate = useNavigate();
 
   const months = lastNMonths(12);
 
   useEffect(() => {
     setLoading(true);
+    setLoadError("");
     getDashboardStats(month)
       .then(setStats)
+      .catch((e) => setLoadError(String(e)))
       .finally(() => setLoading(false));
   }, [month]);
 
@@ -45,16 +52,21 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {loading || !stats ? (
+      {loadError && (
+        <div className="mb-4 bg-red-50 border border-red-200 rounded-lg px-4 py-3 text-sm text-red-700">
+          Error loading stats: {loadError}
+        </div>
+      )}
+
+      {loading ? (
         <div className="text-center text-slate-400 py-12">Loading...</div>
-      ) : (
+      ) : stats ? (
         <>
           {/* Stat Cards */}
-          <div className="grid grid-cols-4 gap-4 mb-6">
+          <div className="grid grid-cols-3 gap-4 mb-6">
             <StatCard label="Active Persons" value={stats.new_persons} sub="with records this month" highlight />
             <StatCard label="Payments Received" value={formatToman(stats.total_payments)} sub="Total Toman" />
-            <StatCard label="Real Drug Records" value={stats.real_drug_count} sub="Dispensed" />
-            <StatCard label="Formal Drug Records" value={stats.formal_drug_count} sub="Prescribed" />
+            <StatCard label="Drug Records" value={stats.real_drug_count} sub="Dispensed this month" />
           </div>
 
           <div className="grid grid-cols-2 gap-4 mb-4">
@@ -69,8 +81,11 @@ export default function Dashboard() {
                   return (
                     <div key={i} className="mb-3">
                       <div className="flex justify-between text-sm mb-1">
-                        <span className="text-slate-600">{d.drug_type} · {d.brand_name} · {d.form}</span>
-                        <span className="font-semibold text-slate-800">{d.total_amount.toLocaleString()}</span>
+                        <span className="text-slate-600">
+                          {d.drug_type} · {d.brand_name} · {d.form}
+                          {d.form === "Tablet" && ` · ${d.dosage}mg`}
+                        </span>
+                        <span className="font-semibold text-slate-800">{drugAmountLabel(d.form, d.total_amount)}</span>
                       </div>
                       <div className="bg-slate-100 rounded-full h-1.5">
                         <div className="bg-blue-500 h-1.5 rounded-full" style={{ width: `${(d.total_amount / max) * 100}%` }} />
@@ -88,12 +103,16 @@ export default function Dashboard() {
                 <p className="text-slate-400 text-sm">No inventory</p>
               ) : (
                 stats.inventory_summary.map((inv, i) => {
-                  const isLow = inv.amount_remaining === 0;
+                  const isLow = inv.amount_remaining <= 0;
                   return (
                     <div key={i} className="flex justify-between items-center py-1.5 border-b border-slate-50 last:border-0">
-                      <span className="text-sm text-slate-600">{inv.drug_type} · {inv.brand_name} · {inv.form}</span>
+                      <span className="text-sm text-slate-600">
+                        {inv.drug_type} · {inv.brand_name} · {inv.form}
+                        {inv.form === "Tablet" && ` · ${inv.dosage}mg`}
+                      </span>
                       <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${isLow ? "bg-red-100 text-red-700" : "bg-green-100 text-green-700"}`}>
-                        {isLow ? "⚠️ " : ""}{inv.amount_remaining.toLocaleString()}
+                        {isLow ? "⚠ " : ""}
+                        {inv.form === "Syrup" ? `${inv.amount_remaining.toLocaleString()} cc` : `${inv.amount_remaining.toLocaleString()} units`}
                       </span>
                     </div>
                   );
@@ -125,7 +144,7 @@ export default function Dashboard() {
             </div>
           )}
         </>
-      )}
+      ) : null}
     </div>
   );
 }

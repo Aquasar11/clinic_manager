@@ -19,6 +19,17 @@ pub struct InventoryRow {
     pub created_at: String,
 }
 
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct InventoryGroupRow {
+    pub drug_type: String,
+    pub brand_id: i64,
+    pub brand_name: String,
+    pub form: String,
+    pub dosage: i64,
+    pub total_remaining: i64,
+    pub monthly_dispensed: i64,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct InventoryInput {
     pub drug_type: String,
@@ -73,6 +84,56 @@ pub fn get_inventory(
                 date: row.get(8)?,
                 price: row.get(9)?,
                 created_at: row.get(10)?,
+            })
+        })
+        .map_err(|e| e.to_string())?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(|e| e.to_string())?;
+
+    Ok(rows)
+}
+
+/// Returns inventory aggregated by drug_type + brand + form + dosage,
+/// including total remaining stock and amount dispensed this month.
+#[tauri::command]
+pub fn get_inventory_grouped(
+    app: AppHandle,
+    type_filter: Option<String>,
+    form_filter: Option<String>,
+    month_prefix: String,
+) -> Result<Vec<InventoryGroupRow>, String> {
+    let conn = db::open(&db_path(&app)).map_err(|e| e.to_string())?;
+    let month_pattern = format!("{}%", month_prefix);
+
+    let mut stmt = conn
+        .prepare(
+            "SELECT i.drug_type, i.brand_id, b.name as brand_name, i.form, i.dosage,
+                    COALESCE(SUM(i.amount_remaining), 0) as total_remaining,
+                    COALESCE((
+                        SELECT SUM(pd.amount) FROM person_drugs pd
+                        WHERE pd.drug_type=i.drug_type AND pd.brand_id=i.brand_id
+                          AND pd.form=i.form AND pd.dosage=i.dosage
+                          AND pd.record_type='real' AND pd.date LIKE ?3
+                    ), 0) as monthly_dispensed
+             FROM inventory i
+             JOIN drug_brands b ON b.id = i.brand_id
+             WHERE (?1 IS NULL OR i.drug_type = ?1)
+               AND (?2 IS NULL OR i.form = ?2)
+             GROUP BY i.drug_type, i.brand_id, i.form, i.dosage
+             ORDER BY i.drug_type, b.name",
+        )
+        .map_err(|e| e.to_string())?;
+
+    let rows = stmt
+        .query_map(params![type_filter, form_filter, month_pattern], |row| {
+            Ok(InventoryGroupRow {
+                drug_type: row.get(0)?,
+                brand_id: row.get(1)?,
+                brand_name: row.get(2)?,
+                form: row.get(3)?,
+                dosage: row.get(4)?,
+                total_remaining: row.get(5)?,
+                monthly_dispensed: row.get(6)?,
             })
         })
         .map_err(|e| e.to_string())?

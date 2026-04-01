@@ -1,22 +1,21 @@
 import { useState, useEffect } from "react";
 import type { Brand, DrugInput, PersonDrug } from "@/types";
 import { DRUG_TYPES, DRUG_FORMS } from "@/types";
-import { addFormalDrug, addRealDrug, getStock } from "@/lib/api";
+import { addRealDrug, getStock } from "@/lib/api";
 import { todayShamsi, isValidShamsi } from "@/lib/dates";
 import BrandSelect from "./BrandSelect";
 
 interface Props {
   personId: number;
-  recordType: "formal" | "real";
   brands: Brand[];
   onSaved: (d: PersonDrug) => void;
   onCancel: () => void;
   onBrandAdded: (b: Brand) => void;
 }
 
-export default function DrugForm({ personId, recordType, brands, onSaved, onCancel, onBrandAdded }: Props) {
+export default function DrugForm({ personId, brands, onSaved, onCancel, onBrandAdded }: Props) {
   const [form, setForm] = useState<DrugInput>({
-    person_id: personId, record_type: recordType,
+    person_id: personId, record_type: "real",
     drug_type: "Methadone", brand_id: 0, form: "Syrup",
     dosage: 0, amount: 0, date: todayShamsi(), price: undefined,
   });
@@ -25,16 +24,25 @@ export default function DrugForm({ personId, recordType, brands, onSaved, onCanc
   const [saving, setSaving] = useState(false);
   const [availableStock, setAvailableStock] = useState<number | null>(null);
 
-  // Fetch available stock when relevant fields change (real only)
+  const isSyrup = form.form === "Syrup";
+
+  // Reset dosage to 0 when switching to Syrup
   useEffect(() => {
-    if (recordType !== "real" || !form.brand_id || !form.dosage) {
+    if (isSyrup) {
+      setForm((f) => ({ ...f, dosage: 0 }));
+    }
+  }, [isSyrup]);
+
+  // Fetch available stock when relevant fields change
+  useEffect(() => {
+    if (!form.brand_id) {
       setAvailableStock(null);
       return;
     }
     getStock(form.drug_type, form.brand_id, form.form, form.dosage)
       .then(setAvailableStock)
       .catch(() => setAvailableStock(null));
-  }, [recordType, form.drug_type, form.brand_id, form.form, form.dosage]);
+  }, [form.drug_type, form.brand_id, form.form, form.dosage]);
 
   const set = (k: keyof DrugInput, v: unknown) =>
     setForm((f) => ({ ...f, [k]: v }));
@@ -42,10 +50,10 @@ export default function DrugForm({ personId, recordType, brands, onSaved, onCanc
   const validate = () => {
     const e: Record<string, string> = {};
     if (!form.brand_id) e.brand_id = "Required";
-    if (!form.dosage || form.dosage <= 0) e.dosage = "Must be > 0";
+    if (!isSyrup && (!form.dosage || form.dosage <= 0)) e.dosage = "Must be > 0";
     if (!form.amount || form.amount <= 0) e.amount = "Must be > 0";
     if (!isValidShamsi(form.date)) e.date = "Invalid date (YYYY/MM/DD)";
-    if (recordType === "real" && (!form.price || form.price <= 0)) e.price = "Required for real records";
+    if (!form.price || form.price <= 0) e.price = "Required";
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -56,9 +64,7 @@ export default function DrugForm({ personId, recordType, brands, onSaved, onCanc
     setSaving(true);
     setServerError("");
     try {
-      const saved = recordType === "real"
-        ? await addRealDrug(form)
-        : await addFormalDrug(form);
+      const saved = await addRealDrug(form);
       onSaved(saved);
     } catch (err: unknown) {
       setServerError(String(err));
@@ -67,14 +73,12 @@ export default function DrugForm({ personId, recordType, brands, onSaved, onCanc
     }
   };
 
-  const isReal = recordType === "real";
-  const accent = isReal ? "bg-emerald-600 hover:bg-emerald-700" : "bg-indigo-600 hover:bg-indigo-700";
-
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-      {isReal && availableStock !== null && (
-        <div className={`rounded-md px-3 py-2 text-sm ${availableStock === 0 ? "bg-red-50 text-red-700 border border-red-200" : "bg-blue-50 text-blue-700 border border-blue-200"}`}>
-          Available stock for selected drug: <strong>{availableStock.toLocaleString()}</strong> {form.form === "Syrup" ? "cc" : "units"}
+      {availableStock !== null && (
+        <div className={`rounded-md px-3 py-2 text-sm ${availableStock <= 0 ? "bg-amber-50 text-amber-700 border border-amber-200" : "bg-blue-50 text-blue-700 border border-blue-200"}`}>
+          Available stock: <strong>{availableStock.toLocaleString()}</strong> {isSyrup ? "cc" : "units"}
+          {availableStock <= 0 && " (dispensing will create negative stock)"}
         </div>
       )}
 
@@ -92,20 +96,20 @@ export default function DrugForm({ personId, recordType, brands, onSaved, onCanc
             {DRUG_FORMS.map((f) => <option key={f}>{f}</option>)}
           </select>
         </Field>
-        <Field label="Dosage *" error={errors.dosage}>
-          <input type="number" className={inp(!!errors.dosage)} value={form.dosage || ""} onChange={(e) => set("dosage", Number(e.target.value))} placeholder={form.form === "Syrup" ? "mg/cc" : "mg"} min={0} max={1000000} />
-        </Field>
-        <Field label="Amount *" error={errors.amount}>
-          <input type="number" className={inp(!!errors.amount)} value={form.amount || ""} onChange={(e) => set("amount", Number(e.target.value))} min={0} max={1000000000} />
+        {!isSyrup && (
+          <Field label="Dosage (mg) *" error={errors.dosage}>
+            <input type="number" className={inp(!!errors.dosage)} value={form.dosage || ""} onChange={(e) => set("dosage", Number(e.target.value))} placeholder="mg" min={1} max={1000000} />
+          </Field>
+        )}
+        <Field label={`Amount (${isSyrup ? "cc" : "units"}) *`} error={errors.amount}>
+          <input type="number" className={inp(!!errors.amount)} value={form.amount || ""} onChange={(e) => set("amount", Number(e.target.value))} min={1} max={1000000000} />
         </Field>
         <Field label="Date *" error={errors.date}>
           <input className={inp(!!errors.date) + " font-mono"} value={form.date} onChange={(e) => set("date", e.target.value)} maxLength={10} />
         </Field>
-        {isReal && (
-          <Field label="Price (Toman) *" error={errors.price} className="col-span-2">
-            <input type="number" className={inp(!!errors.price)} value={form.price ?? ""} onChange={(e) => set("price", e.target.value ? Number(e.target.value) : undefined)} placeholder="Will be added to debt" min={0} max={10000000000} />
-          </Field>
-        )}
+        <Field label="Price (Toman) *" error={errors.price} className="col-span-2">
+          <input type="number" className={inp(!!errors.price)} value={form.price ?? ""} onChange={(e) => set("price", e.target.value ? Number(e.target.value) : undefined)} placeholder="Will be added to debt" min={1} max={10000000000} />
+        </Field>
       </div>
 
       {serverError && (
@@ -114,8 +118,8 @@ export default function DrugForm({ personId, recordType, brands, onSaved, onCanc
 
       <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
         <button type="button" onClick={onCancel} className="px-4 py-2 border border-slate-300 rounded-md text-sm hover:bg-slate-50">Cancel</button>
-        <button type="submit" disabled={saving} className={`px-4 py-2 text-white rounded-md text-sm disabled:opacity-50 ${accent}`}>
-          {saving ? "Saving..." : isReal ? "Save Real Drug" : "Save Formal Drug"}
+        <button type="submit" disabled={saving} className="px-4 py-2 bg-emerald-600 text-white rounded-md text-sm disabled:opacity-50 hover:bg-emerald-700">
+          {saving ? "Saving..." : "Save Drug"}
         </button>
       </div>
     </form>

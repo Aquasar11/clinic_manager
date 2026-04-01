@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
-  Person, PersonInput, Brand, InventoryRow, InventoryInput,
+  Person, PersonInput, Brand, InventoryRow, InventoryGroupRow, InventoryInput,
   PersonDrug, DrugInput, Payment, PaymentInput, LedgerEntry,
   DashboardStats, DrugType, DrugForm,
 } from "@/types";
@@ -28,8 +28,19 @@ export const deleteBrand = (id: number) => invoke<void>("delete_brand", { id });
 // --- Inventory ---
 export const getInventory = (type_filter?: string, form_filter?: string) =>
   invoke<InventoryRow[]>("get_inventory", {
-    type_filter: type_filter ?? null,
-    form_filter: form_filter ?? null,
+    type_filter: type_filter || null,
+    form_filter: form_filter || null,
+  });
+
+export const getInventoryGrouped = (
+  type_filter: string | undefined,
+  form_filter: string | undefined,
+  month_prefix: string,
+) =>
+  invoke<InventoryGroupRow[]>("get_inventory_grouped", {
+    type_filter: type_filter || null,
+    form_filter: form_filter || null,
+    month_prefix,
   });
 
 export const addInventory = (data: InventoryInput) =>
@@ -39,9 +50,6 @@ export const getStock = (drug_type: DrugType, brand_id: number, form: DrugForm, 
   invoke<number>("get_stock", { drug_type, brand_id, form, dosage });
 
 // --- Drugs ---
-export const addFormalDrug = (data: DrugInput) =>
-  invoke<PersonDrug>("add_formal_drug", { data });
-
 export const addRealDrug = (data: DrugInput) =>
   invoke<PersonDrug>("add_real_drug", { data });
 

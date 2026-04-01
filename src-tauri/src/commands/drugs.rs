@@ -42,37 +42,10 @@ fn now_ts() -> String {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs().to_string()
 }
 
-/// Add a formal drug record (no inventory deduction, no debt change).
-#[tauri::command]
-pub fn add_formal_drug(app: AppHandle, data: DrugInput) -> Result<PersonDrug, String> {
-    let conn = db::open(&db_path(&app)).map_err(|e| e.to_string())?;
-    let ts = now_ts();
-
-    conn.execute(
-        "INSERT INTO person_drugs (person_id, record_type, drug_type, brand_id, form, dosage, amount, date, price, created_at)
-         VALUES (?1,'formal',?2,?3,?4,?5,?6,?7,NULL,?8)",
-        params![data.person_id, data.drug_type, data.brand_id, data.form, data.dosage, data.amount, data.date, ts],
-    )
-    .map_err(|e| e.to_string())?;
-
-    let id = conn.last_insert_rowid();
-    let brand_name: String = conn
-        .query_row("SELECT name FROM drug_brands WHERE id=?1", params![data.brand_id], |r| r.get(0))
-        .map_err(|e| e.to_string())?;
-
-    Ok(PersonDrug {
-        id, person_id: data.person_id, record_type: "formal".into(),
-        drug_type: data.drug_type, brand_id: data.brand_id, brand_name,
-        form: data.form, dosage: data.dosage, amount: data.amount,
-        date: data.date, price: None, created_at: ts,
-    })
-}
-
 /// Add a real drug record:
-/// 1. Check inventory availability (block if insufficient).
-/// 2. Deduct from inventory FIFO.
-/// 3. Insert person_drug record.
-/// 4. Add price to person's debt.
+/// 1. Deduct from inventory FIFO (allow negative if insufficient stock).
+/// 2. Insert person_drug record.
+/// 3. Add price to person's debt.
 /// All in one transaction.
 #[tauri::command]
 pub fn add_real_drug(app: AppHandle, data: DrugInput) -> Result<PersonDrug, String> {
@@ -80,26 +53,9 @@ pub fn add_real_drug(app: AppHandle, data: DrugInput) -> Result<PersonDrug, Stri
     let conn = db::open(&db_path(&app)).map_err(|e| e.to_string())?;
     let ts = now_ts();
 
-    // Check total available stock
-    let available: i64 = conn
-        .query_row(
-            "SELECT COALESCE(SUM(amount_remaining),0) FROM inventory
-             WHERE drug_type=?1 AND brand_id=?2 AND form=?3 AND dosage=?4",
-            params![data.drug_type, data.brand_id, data.form, data.dosage],
-            |r| r.get(0),
-        )
-        .map_err(|e| e.to_string())?;
-
-    if available < data.amount {
-        return Err(format!(
-            "Not enough stock. Available: {}, requested: {}.",
-            available, data.amount
-        ));
-    }
-
     conn.execute_batch("BEGIN;").map_err(|e| e.to_string())?;
 
-    // FIFO deduction
+    // FIFO deduction from rows with positive remaining
     let mut to_deduct = data.amount;
     let mut stmt = conn
         .prepare(
@@ -129,6 +85,19 @@ pub fn add_real_drug(app: AppHandle, data: DrugInput) -> Result<PersonDrug, Stri
         )
         .map_err(|e| { let _ = conn.execute_batch("ROLLBACK;"); e.to_string() })?;
         to_deduct -= take;
+    }
+
+    // If stock was insufficient, force-deduct from the oldest row (allows negative)
+    if to_deduct > 0 {
+        let _ = conn.execute(
+            "UPDATE inventory SET amount_remaining = amount_remaining - ?1
+             WHERE id = (
+                 SELECT id FROM inventory
+                 WHERE drug_type=?2 AND brand_id=?3 AND form=?4 AND dosage=?5
+                 ORDER BY date ASC, created_at ASC LIMIT 1
+             )",
+            params![to_deduct, data.drug_type, data.brand_id, data.form, data.dosage],
+        );
     }
 
     // Insert drug record
@@ -212,36 +181,34 @@ mod tests {
     fn setup() -> Connection {
         let conn = Connection::open_in_memory().unwrap();
         run_migrations(&conn).unwrap();
-        // seed a brand and inventory
         conn.execute("INSERT INTO persons (name,family_name,national_number,debt,created_at,updated_at) VALUES ('A','B','1234567890',0,'0','0')", []).unwrap();
-        conn.execute("INSERT INTO inventory (drug_type,brand_id,form,dosage,amount_added,amount_remaining,date,created_at) VALUES ('Methadone',1,'Syrup',40,100,100,'1404/01/01','0')", []).unwrap();
+        // Syrup uses dosage=0
+        conn.execute("INSERT INTO inventory (drug_type,brand_id,form,dosage,amount_added,amount_remaining,date,created_at) VALUES ('Methadone',1,'Syrup',0,100,100,'1404/01/01','0')", []).unwrap();
         conn
     }
 
     #[test]
-    fn test_insufficient_stock_blocked() {
+    fn test_stock_tracking() {
         let conn = setup();
         let available: i64 = conn
             .query_row(
-                "SELECT COALESCE(SUM(amount_remaining),0) FROM inventory WHERE drug_type='Methadone' AND brand_id=1 AND form='Syrup' AND dosage=40",
+                "SELECT COALESCE(SUM(amount_remaining),0) FROM inventory WHERE drug_type='Methadone' AND brand_id=1 AND form='Syrup' AND dosage=0",
                 [],
                 |r| r.get(0),
             )
             .unwrap();
         assert_eq!(available, 100);
-        // Requesting 200 > 100 should fail
-        assert!(available < 200);
     }
 
     #[test]
     fn test_fifo_deduction_logic() {
         let conn = setup();
         // Add second batch
-        conn.execute("INSERT INTO inventory (drug_type,brand_id,form,dosage,amount_added,amount_remaining,date,created_at) VALUES ('Methadone',1,'Syrup',40,50,50,'1404/01/05','1')", []).unwrap();
+        conn.execute("INSERT INTO inventory (drug_type,brand_id,form,dosage,amount_added,amount_remaining,date,created_at) VALUES ('Methadone',1,'Syrup',0,50,50,'1404/01/05','1')", []).unwrap();
 
         let total: i64 = conn
             .query_row(
-                "SELECT COALESCE(SUM(amount_remaining),0) FROM inventory WHERE drug_type='Methadone' AND brand_id=1 AND form='Syrup' AND dosage=40",
+                "SELECT COALESCE(SUM(amount_remaining),0) FROM inventory WHERE drug_type='Methadone' AND brand_id=1 AND form='Syrup' AND dosage=0",
                 [],
                 |r| r.get(0),
             )

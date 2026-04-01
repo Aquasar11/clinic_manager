@@ -23,9 +23,9 @@ pub fn run() {
             // brands
             get_brands, add_brand, delete_brand,
             // inventory
-            get_inventory, add_inventory, get_stock,
+            get_inventory, get_inventory_grouped, add_inventory, get_stock,
             // drugs
-            add_formal_drug, add_real_drug, get_person_drugs,
+            add_real_drug, get_person_drugs,
             // payments
             add_payment, get_ledger,
             // dashboard

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { Brand, InventoryInput, InventoryRow } from "@/types";
 import { DRUG_TYPES, DRUG_FORMS } from "@/types";
 import { addInventory } from "@/lib/api";
@@ -21,13 +21,22 @@ export default function InventoryForm({ brands, onSaved, onCancel, onBrandAdded 
   const [serverError, setServerError] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const isSyrup = form.form === "Syrup";
+
+  // Reset dosage to 0 when switching to Syrup
+  useEffect(() => {
+    if (isSyrup) {
+      setForm((f) => ({ ...f, dosage: 0 }));
+    }
+  }, [isSyrup]);
+
   const set = (k: keyof InventoryInput, v: unknown) =>
     setForm((f) => ({ ...f, [k]: v }));
 
   const validate = () => {
     const e: Record<string, string> = {};
     if (!form.brand_id) e.brand_id = "Required";
-    if (!form.dosage || form.dosage <= 0) e.dosage = "Must be > 0";
+    if (!isSyrup && (!form.dosage || form.dosage <= 0)) e.dosage = "Must be > 0";
     if (!form.amount || form.amount <= 0) e.amount = "Must be > 0";
     if (!isValidShamsi(form.date)) e.date = "Invalid date (YYYY/MM/DD)";
     setErrors(e);
@@ -65,17 +74,16 @@ export default function InventoryForm({ brands, onSaved, onCancel, onBrandAdded 
             {DRUG_FORMS.map((f) => <option key={f}>{f}</option>)}
           </select>
         </Field>
-        <Field label="Dosage *" error={errors.dosage}>
-          <input type="number" className={inp(!!errors.dosage)} value={form.dosage || ""} onChange={(e) => set("dosage", Number(e.target.value))} placeholder={form.form === "Syrup" ? "mg/cc" : "mg"} min={0} max={1000000} />
-        </Field>
-        <Field label="Amount *" error={errors.amount}>
-          <input type="number" className={inp(!!errors.amount)} value={form.amount || ""} onChange={(e) => set("amount", Number(e.target.value))} placeholder={form.form === "Syrup" ? "Total cc" : "Total units"} min={0} max={1000000000} />
+        {!isSyrup && (
+          <Field label="Dosage (mg) *" error={errors.dosage}>
+            <input type="number" className={inp(!!errors.dosage)} value={form.dosage || ""} onChange={(e) => set("dosage", Number(e.target.value))} placeholder="mg" min={1} max={1000000} />
+          </Field>
+        )}
+        <Field label={`Amount (${isSyrup ? "cc" : "units"}) *`} error={errors.amount}>
+          <input type="number" className={inp(!!errors.amount)} value={form.amount || ""} onChange={(e) => set("amount", Number(e.target.value))} placeholder={isSyrup ? "Total cc" : "Total units"} min={1} max={1000000000} />
         </Field>
         <Field label="Date *" error={errors.date}>
           <input className={inp(!!errors.date) + " font-mono"} value={form.date} onChange={(e) => set("date", e.target.value)} placeholder={todayShamsi()} maxLength={10} />
-        </Field>
-        <Field label="Price (Toman)" className="col-span-2">
-          <input type="number" className={inp(false)} value={form.price ?? ""} onChange={(e) => set("price", e.target.value ? Number(e.target.value) : undefined)} placeholder="Total purchase price" min={0} max={10000000000} />
         </Field>
       </div>
 

@@ -70,6 +70,11 @@ pub fn run_migrations(conn: &Connection) -> Result<()> {
         );
     ")?;
 
+    // Idempotent migration: add formal_drug_type column if it doesn't exist
+    let _ = conn.execute_batch(
+        "ALTER TABLE persons ADD COLUMN formal_drug_type TEXT CHECK(formal_drug_type IN ('Methadone','B2','Opium'));",
+    );
+
     Ok(())
 }
 
@@ -98,5 +103,19 @@ mod tests {
         let conn = Connection::open_in_memory().unwrap();
         run_migrations(&conn).unwrap();
         assert!(run_migrations(&conn).is_ok());
+    }
+
+    #[test]
+    fn test_formal_drug_type_column_exists() {
+        let conn = Connection::open_in_memory().unwrap();
+        run_migrations(&conn).unwrap();
+        conn.execute(
+            "INSERT INTO persons (name,family_name,national_number,debt,created_at,updated_at,formal_drug_type) VALUES ('A','B','1234567890',0,'0','0','Methadone')",
+            [],
+        ).unwrap();
+        let fdt: Option<String> = conn
+            .query_row("SELECT formal_drug_type FROM persons WHERE national_number='1234567890'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(fdt, Some("Methadone".to_string()));
     }
 }

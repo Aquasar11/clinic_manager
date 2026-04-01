@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Person, PersonInput } from "@/types";
+import { DRUG_TYPES } from "@/types";
 import { addPerson, updatePerson } from "@/lib/api";
 
 interface Props {
@@ -12,6 +13,7 @@ const empty: PersonInput = {
   name: "", family_name: "", national_number: "",
   file_number: undefined, phone_number: "", father_name: "",
   age: undefined, gender: undefined, notes: "",
+  formal_drug_type: undefined,
 };
 
 export default function PersonForm({ person, onSaved, onCancel }: Props) {
@@ -23,6 +25,7 @@ export default function PersonForm({ person, onSaved, onCancel }: Props) {
           file_number: person.file_number, phone_number: person.phone_number ?? "",
           father_name: person.father_name ?? "", age: person.age,
           gender: person.gender, notes: person.notes ?? "",
+          formal_drug_type: person.formal_drug_type,
         }
       : empty
   );
@@ -95,6 +98,12 @@ export default function PersonForm({ person, onSaved, onCancel }: Props) {
             <option value="">— Select —</option>
             <option value="M">Male</option>
             <option value="F">Female</option>
+          </select>
+        </Field>
+        <Field label="Formal Drug Type">
+          <select className={inp(false)} value={form.formal_drug_type ?? ""} onChange={(e) => set("formal_drug_type", e.target.value || undefined)}>
+            <option value="">— None —</option>
+            {DRUG_TYPES.map((t) => <option key={t}>{t}</option>)}
           </select>
         </Field>
         <Field label="Notes" className="col-span-2">

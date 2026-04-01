@@ -19,6 +19,9 @@ pub struct Person {
     pub debt: i64,
     pub created_at: String,
     pub updated_at: String,
+    pub formal_drug_type: Option<String>,
+    pub last_drug_type: Option<String>,
+    pub last_drug_date: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -32,6 +35,7 @@ pub struct PersonInput {
     pub age: Option<i64>,
     pub gender: Option<String>,
     pub notes: Option<String>,
+    pub formal_drug_type: Option<String>,
 }
 
 fn db_path(app: &AppHandle) -> std::path::PathBuf {
@@ -56,6 +60,9 @@ fn row_to_person(row: &rusqlite::Row) -> rusqlite::Result<Person> {
         debt: row.get(10)?,
         created_at: row.get(11)?,
         updated_at: row.get(12)?,
+        formal_drug_type: row.get(13)?,
+        last_drug_type: row.get(14)?,
+        last_drug_date: row.get(15)?,
     })
 }
 
@@ -70,13 +77,19 @@ pub fn get_persons(
 
     let mut stmt = conn
         .prepare(
-            "SELECT id, name, family_name, national_number, file_number,
-                    phone_number, father_name, age, gender, notes,
-                    debt, created_at, updated_at
-             FROM persons
-             WHERE (name LIKE ?1 OR family_name LIKE ?1 OR national_number LIKE ?1)
-               AND (?2 IS NULL OR gender = ?2)
-             ORDER BY family_name, name",
+            "SELECT p.id, p.name, p.family_name, p.national_number, p.file_number,
+                    p.phone_number, p.father_name, p.age, p.gender, p.notes,
+                    p.debt, p.created_at, p.updated_at, p.formal_drug_type,
+                    (SELECT drug_type FROM person_drugs
+                     WHERE person_id=p.id AND record_type='real'
+                     ORDER BY date DESC, created_at DESC LIMIT 1) as last_drug_type,
+                    (SELECT date FROM person_drugs
+                     WHERE person_id=p.id AND record_type='real'
+                     ORDER BY date DESC, created_at DESC LIMIT 1) as last_drug_date
+             FROM persons p
+             WHERE (p.name LIKE ?1 OR p.family_name LIKE ?1 OR p.national_number LIKE ?1)
+               AND (?2 IS NULL OR p.gender = ?2)
+             ORDER BY p.family_name, p.name",
         )
         .map_err(|e| e.to_string())?;
 
@@ -95,7 +108,8 @@ pub fn get_person(app: AppHandle, id: i64) -> Result<Person, String> {
     conn.query_row(
         "SELECT id, name, family_name, national_number, file_number,
                 phone_number, father_name, age, gender, notes,
-                debt, created_at, updated_at
+                debt, created_at, updated_at, formal_drug_type,
+                NULL as last_drug_type, NULL as last_drug_date
          FROM persons WHERE id = ?1",
         params![id],
         row_to_person,
@@ -110,12 +124,14 @@ pub fn add_person(app: AppHandle, data: PersonInput) -> Result<Person, String> {
 
     conn.execute(
         "INSERT INTO persons (name, family_name, national_number, file_number,
-             phone_number, father_name, age, gender, notes, debt, created_at, updated_at)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,0,?10,?11)",
+             phone_number, father_name, age, gender, notes, debt,
+             formal_drug_type, created_at, updated_at)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,0,?10,?11,?12)",
         params![
             data.name, data.family_name, data.national_number,
             data.file_number, data.phone_number, data.father_name,
-            data.age, data.gender, data.notes, now, now
+            data.age, data.gender, data.notes,
+            data.formal_drug_type, now, now
         ],
     )
     .map_err(|e| {
@@ -138,12 +154,13 @@ pub fn update_person(app: AppHandle, id: i64, data: PersonInput) -> Result<Perso
     conn.execute(
         "UPDATE persons SET name=?1, family_name=?2, national_number=?3,
              file_number=?4, phone_number=?5, father_name=?6,
-             age=?7, gender=?8, notes=?9, updated_at=?10
-         WHERE id=?11",
+             age=?7, gender=?8, notes=?9, formal_drug_type=?10, updated_at=?11
+         WHERE id=?12",
         params![
             data.name, data.family_name, data.national_number,
             data.file_number, data.phone_number, data.father_name,
-            data.age, data.gender, data.notes, now, id
+            data.age, data.gender, data.notes,
+            data.formal_drug_type, now, id
         ],
     )
     .map_err(|e| e.to_string())?;

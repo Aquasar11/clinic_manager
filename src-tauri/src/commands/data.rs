@@ -86,7 +86,7 @@ pub fn import_json(app: AppHandle, src_path: String) -> Result<(), String> {
 
     restore_table(&conn, &data, "persons", &[
         "id","name","family_name","national_number","file_number",
-        "phone_number","father_name","age","gender","notes","debt","created_at","updated_at",
+        "phone_number","father_name","age","gender","notes","debt","created_at","updated_at","formal_drug_type",
     ])?;
     restore_table(&conn, &data, "inventory", &[
         "id","drug_type","brand_id","form","dosage","amount_added","amount_remaining","date","price","created_at",

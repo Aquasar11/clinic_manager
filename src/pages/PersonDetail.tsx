@@ -10,6 +10,16 @@ import PaymentForm from "@/components/PaymentForm";
 
 type Tab = "info" | "drugs" | "payments";
 
+function drugAmountLabel(form: string, dosage: number, amount: number): string {
+  if (form === "Syrup") return `${amount} cc`;
+  return `${amount} units`;
+}
+
+function drugDosageLabel(form: string, dosage: number): string {
+  if (form === "Syrup") return "—";
+  return `${dosage} mg`;
+}
+
 export default function PersonDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -20,10 +30,8 @@ export default function PersonDetail() {
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [tab, setTab] = useState<Tab>("info");
-  const [drugFilter, setDrugFilter] = useState<"all" | "formal" | "real">("all");
   const [drugSearch, setDrugSearch] = useState("");
   const [showEdit, setShowEdit] = useState(false);
-  const [showAddFormal, setShowAddFormal] = useState(false);
   const [showAddReal, setShowAddReal] = useState(false);
   const [showAddPayment, setShowAddPayment] = useState(false);
 
@@ -33,10 +41,9 @@ export default function PersonDetail() {
   }, [personId]);
 
   const loadDrugs = useCallback(async () => {
-    const filter = drugFilter === "all" ? undefined : drugFilter;
-    const data = await getPersonDrugs(personId, filter);
+    const data = await getPersonDrugs(personId, "real");
     setDrugs(data);
-  }, [personId, drugFilter]);
+  }, [personId]);
 
   const loadLedger = useCallback(async () => {
     const data = await getLedger(personId);
@@ -49,7 +56,7 @@ export default function PersonDetail() {
   }, []);
 
   useEffect(() => { loadPerson(); loadBrands(); }, [loadPerson, loadBrands]);
-  useEffect(() => { if (tab === "drugs") loadDrugs(); }, [tab, loadDrugs]);
+  useEffect(() => { loadDrugs(); }, [loadDrugs]);
   useEffect(() => { if (tab === "payments") loadLedger(); }, [tab, loadLedger]);
 
   if (!person) return <div className="p-6 text-slate-400">Loading...</div>;
@@ -112,8 +119,7 @@ export default function PersonDetail() {
             ["File Number", person.file_number ?? "—"],
             ["Phone", person.phone_number ?? "—"],
             ["Father's Name", person.father_name ?? "—"],
-            ["Age", person.age ?? "—"],
-            ["Gender", person.gender === "M" ? "Male" : person.gender === "F" ? "Female" : "—"],
+            ["Formal Drug Type", person.formal_drug_type ?? "Not set"],
           ].map(([label, value]) => (
             <div key={label as string} className="bg-white border border-slate-200 rounded-lg p-3">
               <div className="text-xs text-slate-500 uppercase tracking-wide font-semibold mb-1">{label}</div>
@@ -133,57 +139,34 @@ export default function PersonDetail() {
       {tab === "drugs" && (
         <div>
           <div className="flex gap-3 mb-4 flex-wrap items-center">
-            <div className="flex gap-2">
-              {(["all", "formal", "real"] as const).map((f) => (
-                <button
-                  key={f}
-                  onClick={() => setDrugFilter(f)}
-                  className={`px-3 py-1.5 rounded-md text-sm font-semibold border-2 transition-colors ${
-                    drugFilter === f
-                      ? f === "formal" ? "border-indigo-500 text-indigo-600 bg-indigo-50"
-                        : f === "real" ? "border-emerald-500 text-emerald-600 bg-emerald-50"
-                        : "border-slate-400 text-slate-600 bg-slate-100"
-                      : "border-slate-200 text-slate-500 bg-white"
-                  }`}
-                >
-                  {f.charAt(0).toUpperCase() + f.slice(1)}
-                </button>
-              ))}
-            </div>
             <input
               className="flex-1 min-w-40 border border-slate-300 rounded-lg px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-blue-500"
               placeholder="Filter by date, type, brand..."
               value={drugSearch}
               onChange={(e) => setDrugSearch(e.target.value)}
             />
-            <button onClick={() => setShowAddFormal(true)} className="px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-sm hover:bg-indigo-700">+ Add Formal</button>
-            <button onClick={() => setShowAddReal(true)} className="px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-sm hover:bg-emerald-700">+ Add Real</button>
+            <button onClick={() => setShowAddReal(true)} className="px-3 py-1.5 bg-emerald-600 text-white rounded-lg text-sm hover:bg-emerald-700">+ Add Drug</button>
           </div>
 
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
             <table className="w-full">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200">
-                  <Th>Date</Th><Th>Kind</Th><Th>Type</Th><Th>Brand</Th><Th>Form</Th><Th>Dosage</Th><Th>Amount</Th><Th>Price (T)</Th>
+                  <Th>Date</Th><Th>Type</Th><Th>Brand</Th><Th>Form</Th><Th>Dosage</Th><Th>Amount</Th><Th>Price (T)</Th>
                 </tr>
               </thead>
               <tbody>
                 {filteredDrugs.length === 0 ? (
-                  <tr><td colSpan={8} className="py-6 text-center text-slate-400 text-sm">No records</td></tr>
+                  <tr><td colSpan={7} className="py-6 text-center text-slate-400 text-sm">No records</td></tr>
                 ) : (
                   filteredDrugs.map((d) => (
                     <tr key={d.id} className="border-b border-slate-50 hover:bg-slate-50">
                       <td className="px-4 py-2.5 text-sm font-mono text-slate-500">{d.date}</td>
-                      <td className="px-4 py-2.5">
-                        <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${d.record_type === "real" ? "bg-emerald-100 text-emerald-700" : "bg-indigo-100 text-indigo-700"}`}>
-                          {d.record_type}
-                        </span>
-                      </td>
                       <td className="px-4 py-2.5"><span className="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700">{d.drug_type}</span></td>
                       <td className="px-4 py-2.5 text-sm">{d.brand_name}</td>
                       <td className="px-4 py-2.5 text-sm text-slate-600">{d.form}</td>
-                      <td className="px-4 py-2.5 text-sm text-slate-600">{d.dosage}</td>
-                      <td className="px-4 py-2.5 text-sm text-slate-600">{d.amount.toLocaleString()}</td>
+                      <td className="px-4 py-2.5 text-sm text-slate-600">{drugDosageLabel(d.form, d.dosage)}</td>
+                      <td className="px-4 py-2.5 text-sm text-slate-600">{drugAmountLabel(d.form, d.dosage, d.amount)}</td>
                       <td className="px-4 py-2.5 text-sm text-slate-600">{d.price ? d.price.toLocaleString() : "—"}</td>
                     </tr>
                   ))
@@ -191,7 +174,7 @@ export default function PersonDetail() {
               </tbody>
             </table>
           </div>
-          <p className="text-xs text-slate-400 mt-2">Real drug prices are automatically added to debt.</p>
+          <p className="text-xs text-slate-400 mt-2">Drug prices are automatically added to debt.</p>
         </div>
       )}
 
@@ -247,17 +230,9 @@ export default function PersonDetail() {
           <PersonForm person={person} onSaved={(p) => { setPerson(p); setShowEdit(false); }} onCancel={() => setShowEdit(false)} />
         </Modal>
       )}
-      {showAddFormal && (
-        <Modal title="Add Formal Drug" onClose={() => setShowAddFormal(false)}>
-          <DrugForm personId={personId} recordType="formal" brands={brands}
-            onSaved={() => { setShowAddFormal(false); loadDrugs(); }}
-            onCancel={() => setShowAddFormal(false)}
-            onBrandAdded={(b) => setBrands((bs) => [...bs, b])} />
-        </Modal>
-      )}
       {showAddReal && (
-        <Modal title="Add Real Drug" onClose={() => setShowAddReal(false)}>
-          <DrugForm personId={personId} recordType="real" brands={brands}
+        <Modal title="Add Drug" onClose={() => setShowAddReal(false)}>
+          <DrugForm personId={personId} brands={brands}
             onSaved={() => { setShowAddReal(false); loadDrugs(); loadPerson(); }}
             onCancel={() => setShowAddReal(false)}
             onBrandAdded={(b) => setBrands((bs) => [...bs, b])} />

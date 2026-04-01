@@ -69,8 +69,8 @@ export default function Persons() {
                 <Th>Name</Th>
                 <Th>National Number</Th>
                 <Th>Phone</Th>
-                <Th>Age</Th>
-                <Th>Gender</Th>
+                <Th>Last Drug</Th>
+                <Th>Last Dispensed</Th>
                 <Th>Debt</Th>
                 <Th></Th>
               </tr>
@@ -89,12 +89,12 @@ export default function Persons() {
                     </td>
                     <td className="px-4 py-3 text-sm font-mono text-slate-600">{p.national_number}</td>
                     <td className="px-4 py-3 text-sm text-slate-600">{p.phone_number ?? "—"}</td>
-                    <td className="px-4 py-3 text-sm text-slate-600">{p.age ?? "—"}</td>
                     <td className="px-4 py-3">
-                      {p.gender ? (
-                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">{p.gender === "M" ? "Male" : "Female"}</span>
-                      ) : "—"}
+                      {p.last_drug_type ? (
+                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700">{p.last_drug_type}</span>
+                      ) : <span className="text-sm text-slate-400">—</span>}
                     </td>
+                    <td className="px-4 py-3 text-sm font-mono text-slate-500">{p.last_drug_date ?? "—"}</td>
                     <td className="px-4 py-3">
                       {p.debt > 0 ? (
                         <span className="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">{formatToman(p.debt)}</span>

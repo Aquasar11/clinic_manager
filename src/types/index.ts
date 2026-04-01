@@ -12,6 +12,9 @@ export interface Person {
   debt: number;
   created_at: string;
   updated_at: string;
+  formal_drug_type?: DrugType;
+  last_drug_type?: string;
+  last_drug_date?: string;
 }
 
 export interface PersonInput {
@@ -24,6 +27,7 @@ export interface PersonInput {
   age?: number;
   gender?: "M" | "F";
   notes?: string;
+  formal_drug_type?: DrugType;
 }
 
 export interface Brand {
@@ -46,6 +50,16 @@ export interface InventoryRow {
   created_at: string;
 }
 
+export interface InventoryGroupRow {
+  drug_type: DrugType;
+  brand_id: number;
+  brand_name: string;
+  form: DrugForm;
+  dosage: number;
+  total_remaining: number;
+  monthly_dispensed: number;
+}
+
 export interface InventoryInput {
   drug_type: DrugType;
   brand_id: number;
@@ -59,7 +73,7 @@ export interface InventoryInput {
 export interface PersonDrug {
   id: number;
   person_id: number;
-  record_type: "formal" | "real";
+  record_type: "real";
   drug_type: DrugType;
   brand_id: number;
   brand_name: string;
@@ -73,7 +87,7 @@ export interface PersonDrug {
 
 export interface DrugInput {
   person_id: number;
-  record_type: "formal" | "real";
+  record_type: "real";
   drug_type: DrugType;
   brand_id: number;
   form: DrugForm;
@@ -131,7 +145,6 @@ export interface DashboardStats {
   new_persons: number;
   total_payments: number;
   real_drug_count: number;
-  formal_drug_count: number;
   drug_stats: DrugStat[];
   inventory_summary: InventorySummary[];
   top_debtors: TopDebtor[];

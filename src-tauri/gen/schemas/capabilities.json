@@ -1,1 +1,1 @@
-{}
+{"default":{"identifier":"default","description":"Default capability for Clinic Manager","local":true,"windows":["main"],"permissions":["core:default","dialog:allow-save","dialog:allow-open","shell:allow-open"]}}
