@@ -1,6 +1,6 @@
 [package]
 name = "clinic-manager"
-version = "0.1.0"
+version = "0.2.0"
 description = "Clinic Manager - local drug treatment clinic management"
 authors = []
 edition = "2021"
